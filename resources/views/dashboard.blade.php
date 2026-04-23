@@ -103,30 +103,34 @@
 
 <!-- Charts & Backup Row -->
 <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
-    <!-- Bar Chart -->
+    <!-- BAR CHART: Top 5 Produk Termahal -->
     <div class="bg-white rounded-xl p-5 border border-gray-100 shadow-sm">
         <div class="flex justify-between items-center mb-4">
             <div>
-                <h3 class="font-semibold text-gray-800 text-sm">User Growth</h3>
-                <p class="text-xs text-gray-400">Total vs Active Users</p>
+                <h3 class="font-semibold text-gray-800 text-sm">
+                    <i class="fas fa-chart-bar text-blue-500 mr-1"></i>Top 5 Produk Termahal
+                </h3>
+                <p class="text-xs text-gray-400">Berdasarkan harga jual</p>
             </div>
-            <span class="bg-indigo-50 text-indigo-600 text-xs px-2 py-1 rounded-full">+78%</span>
+            <span class="bg-blue-50 text-blue-600 text-xs px-2 py-1 rounded-full">5 Tertinggi</span>
         </div>
-        <canvas id="userChart" height="180"></canvas>
+        <canvas id="topProductsChart" height="180"></canvas>
     </div>
 
-    <!-- Pie Chart -->
+    <!-- PIE CHART: Distribusi Harga Produk -->
     <div class="bg-white rounded-xl p-5 border border-gray-100 shadow-sm">
         <div class="flex justify-between items-center mb-4">
             <div>
-                <h3 class="font-semibold text-gray-800 text-sm">Monthly Distribution</h3>
-                <p class="text-xs text-gray-400">Revenue breakdown</p>
+                <h3 class="font-semibold text-gray-800 text-sm">
+                    <i class="fas fa-chart-pie text-green-500 mr-1"></i>Distribusi Harga Produk
+                </h3>
+                <p class="text-xs text-gray-400">Kategori harga produk</p>
             </div>
         </div>
-        <canvas id="pieChart" height="180"></canvas>
+        <canvas id="priceDistributionChart" height="180"></canvas>
         <div class="text-center mt-3">
-            <p class="text-lg font-bold text-gray-800">Rp {{ number_format($productsFromOdoo->sum('price') / 12, 0, ',', '.') }}</p>
-            <p class="text-xs text-green-500">+16.5% from last month</p>
+            <p class="text-lg font-bold text-gray-800">Rp {{ number_format($productsFromOdoo->avg('price'), 0, ',', '.') }}</p>
+            <p class="text-xs text-green-500">Rata-rata harga produk</p>
         </div>
     </div>
 
@@ -188,7 +192,7 @@
 
 <!-- Top Products & Receipts Row -->
 <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
-    <!-- Top Products -->
+    <!-- Top Products List -->
     <div class="bg-white rounded-xl p-5 border border-gray-100 shadow-sm">
         <div class="flex justify-between items-center mb-4">
             <div>
@@ -279,7 +283,7 @@
                         <td class="px-4 py-2 text-right text-gray-800 text-sm font-medium">
                             Rp {{ number_format($product->price, 0, ',', '.') }}
                         </td>
-                    </tr>
+                    </td>
                     @empty
                     <td><td colspan="3" class="px-4 py-8 text-center text-gray-400">No data</td></tr>
                     @endforelse
@@ -330,28 +334,59 @@
     </div>
 </div>
 
-<!-- Charts Script -->
+<!-- Charts Script - GRAFIK INVENTORY -->
 <script>
-    // User Chart (Bar)
-    const ctx1 = document.getElementById('userChart').getContext('2d');
+    // BAR CHART: Top 5 Produk Termahal
+    const topProducts = @json($productsFromOdoo->sortByDesc('price')->take(5)->values());
+    const ctx1 = document.getElementById('topProductsChart').getContext('2d');
     new Chart(ctx1, {
         type: 'bar',
         data: {
-            labels: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun'],
-            datasets: [
-                { label: 'Total Users', data: [3200, 3800, 4200, 4800, 5200, 5800], backgroundColor: '#8b5cf6', borderRadius: 6 },
-                { label: 'Active Users', data: [2800, 3200, 3600, 4100, 4500, 5000], backgroundColor: '#3b82f6', borderRadius: 6 }
-            ]
+            labels: topProducts.map(p => p.name.length > 15 ? p.name.substring(0, 15) + '...' : p.name),
+            datasets: [{
+                label: 'Harga (Rp)',
+                data: topProducts.map(p => p.price),
+                backgroundColor: ['#3b82f6', '#8b5cf6', '#ec4899', '#f59e0b', '#10b981'],
+                borderRadius: 8,
+                borderWidth: 0
+            }]
         },
-        options: { responsive: true, maintainAspectRatio: true, plugins: { legend: { position: 'top', labels: { boxWidth: 10, font: { size: 10 } } } } }
+        options: {
+            responsive: true,
+            maintainAspectRatio: true,
+            plugins: {
+                legend: { position: 'top', labels: { boxWidth: 10, font: { size: 10 } } }
+            },
+            scales: {
+                y: { beginAtZero: true, grid: { drawBorder: false } }
+            }
+        }
     });
 
-    // Pie Chart
-    const ctx2 = document.getElementById('pieChart').getContext('2d');
+    // PIE CHART: Distribusi Harga Produk (Murah, Sedang, Mahal)
+    const products = @json($productsFromOdoo);
+    const cheap = products.filter(p => p.price < 100).length;
+    const medium = products.filter(p => p.price >= 100 && p.price < 500).length;
+    const expensive = products.filter(p => p.price >= 500).length;
+    
+    const ctx2 = document.getElementById('priceDistributionChart').getContext('2d');
     new Chart(ctx2, {
         type: 'doughnut',
-        data: { labels: ['Sales', 'Income', 'Payments'], datasets: [{ data: [65, 25, 10], backgroundColor: ['#3b82f6', '#8b5cf6', '#ec4899'], borderWidth: 0 }] },
-        options: { responsive: true, maintainAspectRatio: true }
+        data: {
+            labels: ['Murah (< Rp100)', 'Sedang (Rp100-500)', 'Mahal (> Rp500)'],
+            datasets: [{
+                data: [cheap, medium, expensive],
+                backgroundColor: ['#10b981', '#f59e0b', '#ef4444'],
+                borderWidth: 0
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: true,
+            plugins: {
+                legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 10 } } }
+            }
+        }
     });
 </script>
 
